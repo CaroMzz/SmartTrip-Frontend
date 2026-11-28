@@ -503,8 +503,7 @@ export function EditTrip() {
 export function BudgetPreferences() {
   const navigate = useNavigate();
   const tripId = getCurrentTripId();
-  const { criterios } = useOpciones();
-  const { transportes } = useOpciones();
+  const { criterios, transportes } = useOpciones();
   const [trip, setTrip] = useState(null);
   const [budget, setBudget] = useState("");
   const [transport, setTransport] = useState("");
@@ -588,6 +587,7 @@ export function BudgetPreferences() {
       ? { label: transportes.find(({ tipo }) => tipo === key).etiqueta, icon: transportDetails[key]?.icon || "" }
       : transportDetails[key] || { label: key, icon: "" }),
   }));
+  const selectedTransportLabel = transportOptions.find(({ key }) => key === transport)?.label || transport;
 
   const save = async (event) => {
     event.preventDefault();
@@ -661,7 +661,13 @@ export function BudgetPreferences() {
           <h2>Tus seis prioridades</h2>
           <p>Al mover un deslizador, el resto se ajusta para mantener el total en 100%.</p>
         </div>
-        <PrioritySliders criterios={criterios} values={priorities} onChange={(key, value) => setPriorities((current) => rebalancePriorities(current, key, value))} />
+        <PrioritySliders
+          criterios={criterios}
+          values={priorities}
+          transport={transport}
+          transportLabel={selectedTransportLabel}
+          onChange={(key, value) => setPriorities((current) => rebalancePriorities(current, key, value))}
+        />
         <FieldError error={{ errors: fieldErrors }} field="prioridades" />
         <button
           className="trip-button primary"
@@ -759,15 +765,23 @@ export function CompareItineraries() {
               {itineraries.map((option, index) => {
                 const metrics = option.metricas || {};
                 const idOption = option.id || option.itinerarioId || option._id || `option-${index}`;
+                const recommended = index === 0;
+                const title = option.titulo
+                  || (option.tipo === "equilibrada" ? "Equilibrada" : option.tipo === "mas_ahorro" ? "Más ahorro" : option.tipo === "mas_experiencias" ? "Más experiencias" : `Opción ${index + 1}`);
                 return (
-                  <tr key={idOption} className={option.recomendada ? "recommended-row" : ""}>
+                  <tr key={idOption} className={recommended ? "recommended-row" : ""}>
                     <th>
-                      <strong>{option.tipo === "equilibrada" ? "Equilibrada" : option.tipo === "mas_ahorro" ? "Más ahorro" : option.tipo === "mas_experiencias" ? "Más experiencias" : `Opción ${index + 1}`}</strong>
-                      {option.recomendada && <span className="recommended-badge">Recomendada</span>}
+                      <strong>{title}</strong>
+                      {recommended && <span className="recommended-badge">Recomendada</span>}
                     </th>
                     <td>{metrics.tiempoTrasladosHoras ?? "—"} h</td>
                     <td>{metrics.distanciaTotalKm ?? "—"} km</td>
-                    <td>${option.presupuesto?.totalEstimado ?? option.presupuesto?.total ?? "—"} USD</td>
+                    <td>
+                      ${option.presupuesto?.totalEstimado ?? option.presupuesto?.total ?? "—"} USD
+                      {option.presupuesto?.dentroDelPresupuesto === false
+                        && Number(option.presupuesto.faltanteEstimado) > 0
+                        && <small className="budget-shortfall">Te faltan USD {option.presupuesto.faltanteEstimado}</small>}
+                    </td>
                     <td>{metrics.cantidadCiudades ?? option.ciudades?.length ?? "—"}</td>
                     <td>{metrics.cambiosAlojamiento ?? "—"}</td>
                     <td>{metrics.puntajeTuristico ?? "—"}/100</td>

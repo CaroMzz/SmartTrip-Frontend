@@ -421,6 +421,27 @@
   accent-color: #317b65;
 }
 
+.priority-control.not-applicable {
+  color: #78847d;
+}
+
+.priority-control input:disabled {
+  cursor: not-allowed;
+  accent-color: #aab5ae;
+}
+
+.priority-unavailable,
+.budget-shortfall {
+  color: #76521d;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.budget-shortfall {
+  display: block;
+  margin-top: 6px;
+}
+
 .priority-total {
   display: flex;
   justify-content: space-between;
