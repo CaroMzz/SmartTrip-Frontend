@@ -9,19 +9,28 @@ export const defaultPriorities = {
 
 const priorityKeys = Object.keys(defaultPriorities);
 
-export function normalizePriorities(preferences) {
+export function normalizePriorities(preferences, applicableKeys = priorityKeys) {
   const source = preferences?.prioridades || preferences || {};
-  const hasSavedValues = priorityKeys.some((key) => source[key] !== undefined);
-  if (!hasSavedValues) return { ...defaultPriorities };
+  const keys = priorityKeys.filter((key) => applicableKeys.includes(key));
+  const values = Object.fromEntries(priorityKeys.map((key) => [key, 0]));
+  if (!keys.length) return values;
 
-  const values = Object.fromEntries(
-    priorityKeys.map((key) => [key, Math.max(0, Number(source[key]) || 0)])
-  );
-  const total = Object.values(values).reduce((sum, value) => sum + value, 0);
-  if (total === 0) return { ...defaultPriorities };
+  const hasSavedValues = keys.some((key) => source[key] !== undefined);
+  const sourceValues = hasSavedValues ? source : defaultPriorities;
+  keys.forEach((key) => {
+    values[key] = Math.max(0, Number(sourceValues[key]) || 0);
+  });
+
+  let total = keys.reduce((sum, key) => sum + values[key], 0);
+  if (total === 0) {
+    keys.forEach((key) => {
+      values[key] = defaultPriorities[key] ?? 1;
+    });
+    total = keys.reduce((sum, key) => sum + values[key], 0);
+  }
   if (total === 100) return values;
 
-  const scaled = priorityKeys.map((key) => {
+  const scaled = keys.map((key) => {
     const exact = values[key] / total * 100;
     return { key, value: Math.floor(exact), remainder: exact - Math.floor(exact) };
   });
@@ -30,12 +39,25 @@ export function normalizePriorities(preferences) {
     .sort((left, right) => right.remainder - left.remainder)
     .slice(0, remainder)
     .forEach((item) => { item.value += 1; });
-  return Object.fromEntries(scaled.map(({ key, value }) => [key, value]));
+  return {
+    ...values,
+    ...Object.fromEntries(scaled.map(({ key, value }) => [key, value])),
+  };
 }
 
-export function rebalancePriorities(previous, key, value) {
-  const next = { ...previous, [key]: value };
-  const remainingKeys = priorityKeys.filter((priority) => priority !== key);
+export function rebalancePriorities(previous, key, value, applicableKeys = priorityKeys) {
+  const keys = priorityKeys.filter((priority) => applicableKeys.includes(priority));
+  if (!keys.includes(key)) return previous;
+
+  const next = Object.fromEntries(
+    priorityKeys.map((priority) => [priority, keys.includes(priority) ? Number(previous[priority] || 0) : 0])
+  );
+  if (keys.length === 1) {
+    next[key] = 100;
+    return next;
+  }
+  next[key] = value;
+  const remainingKeys = keys.filter((priority) => priority !== key);
   const oldTotal = remainingKeys.reduce((total, priority) => total + Number(previous[priority] || 0), 0);
   const targetTotal = 100 - value;
   let assigned = 0;
