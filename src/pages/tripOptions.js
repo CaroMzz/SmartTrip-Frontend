@@ -12,8 +12,8 @@ export const CRITERIOS_BASE = [
   { clave: "distancia", etiqueta: "Reducir kilómetros recorridos" },
   { clave: "atractivos", etiqueta: "Maximizar lugares turísticos" },
   { clave: "alojamiento", etiqueta: "Minimizar cambios de alojamiento" },
-  { clave: "tren", etiqueta: "Priorizar tren sobre avión" },
-  { clave: "panoramicas", etiqueta: "Priorizar rutas panorámicas" },
+  { clave: "tren", etiqueta: "Priorizar tren sobre avión", aplicaCon: ["tren"] },
+  { clave: "panoramicas", etiqueta: "Priorizar rutas panorámicas", aplicaCon: ["tren", "auto"] },
 ];
 
 let opcionesPendientes = null;

@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   buscarPaises: vi.fn(),
   cerrarSesion: vi.fn(),
   generarItinerarios: vi.fn(),
+  guardarConfiguracion: vi.fn(),
   obtenerCalendario: vi.fn(),
   obtenerItinerario: vi.fn(),
   obtenerItinerarios: vi.fn(),
@@ -104,7 +105,12 @@ describe("Pantallas de viaje", () => {
   });
 
   it("muestra opciones del backend y desactiva criterios incompatibles (DEF-28)", async () => {
-    api.obtenerViaje.mockResolvedValue({ viaje: trip });
+    api.obtenerViaje.mockResolvedValue({
+      viaje: {
+        ...trip,
+        prioridades: { ahorro: 10, distancia: 10, atractivos: 10, alojamiento: 10, tren: 30, panoramicas: 30 },
+      },
+    });
     api.obtenerOpciones.mockResolvedValue({
       transportes: [{ tipo: "tren", etiqueta: "Tren" }, { tipo: "avion", etiqueta: "Avión" }, { tipo: "auto", etiqueta: "Auto" }, { tipo: "bus", etiqueta: "Micro" }],
       criterios: [{ clave: "ahorro", etiqueta: "Gastar menos" }, { clave: "distancia", etiqueta: "Reducir kilómetros recorridos" },
@@ -127,7 +133,20 @@ describe("Pantallas de viaje", () => {
     expect(trainPriority).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Transporte preferido"), { target: { value: "avion" } });
     expect(screen.getAllByText("No aplica: este viaje es en avión")).toHaveLength(2);
+    expect(screen.getByLabelText("Priorizar tren sobre avión")).toHaveValue("0");
+    expect(screen.getByLabelText("Priorizar rutas panorámicas")).toHaveValue("0");
     expect(screen.getByLabelText("Priorizar rutas panorámicas")).toBeDisabled();
+    expect(screen.getByText("100%", { selector: ".priority-total strong" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("slider", { name: "Gastar menos" }), { target: { value: "20" } });
+    expect(screen.getByLabelText("Priorizar tren sobre avión")).toHaveValue("0");
+    expect(screen.getByLabelText("Priorizar rutas panorámicas")).toHaveValue("0");
+    expect(screen.getByText("100%", { selector: ".priority-total strong" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar y comparar itinerarios" }));
+    await waitFor(() => expect(api.guardarConfiguracion).toHaveBeenCalledWith("7", expect.objectContaining({
+      prioridades: expect.objectContaining({ tren: 0, panoramicas: 0 }),
+    })));
   });
 
   it("muestra el título del backend y el faltante en la única alternativa recomendada", async () => {

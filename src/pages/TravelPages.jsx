@@ -41,6 +41,12 @@ function apiFieldError(error, field) {
   return typeof value === "string" ? value : value?.mensaje || value?.message || "";
 }
 
+function getApplicablePriorityKeys(criterios, transport) {
+  return criterios
+    .filter(({ aplicaCon }) => !transport || !Array.isArray(aplicaCon) || aplicaCon.includes(transport))
+    .map(({ clave }) => clave);
+}
+
 function currentTripOrMessage() {
   const id = getCurrentTripId();
   return id ? null : "Elegí un viaje desde Mis viajes para ver esta información.";
@@ -588,6 +594,8 @@ export function BudgetPreferences() {
       : transportDetails[key] || { label: key, icon: "" }),
   }));
   const selectedTransportLabel = transportOptions.find(({ key }) => key === transport)?.label || transport;
+  const applicablePriorityKeys = getApplicablePriorityKeys(criterios, transport);
+  const effectivePriorities = normalizePriorities(priorities, applicablePriorityKeys);
 
   const save = async (event) => {
     event.preventDefault();
@@ -598,7 +606,7 @@ export function BudgetPreferences() {
       setError("Elegí un transporte disponible para continuar.");
       return;
     }
-    if (Object.values(priorities).reduce((sum, value) => sum + Number(value), 0) !== 100) {
+    if (Object.values(effectivePriorities).reduce((sum, value) => sum + Number(value), 0) !== 100) {
       setError("Las seis prioridades deben sumar 100%.");
       return;
     }
@@ -608,7 +616,7 @@ export function BudgetPreferences() {
         presupuestoTotal: Number(budget),
         moneda: "USD",
         transportePreferido: transport,
-        prioridades: priorities,
+        prioridades: effectivePriorities,
       });
       void navigate("/compare-itineraries");
     } catch (saveError) {
@@ -642,7 +650,14 @@ export function BudgetPreferences() {
             <select
               className="trip-native-select"
               value={transport}
-              onChange={(event) => setTransport(event.target.value)}
+              onChange={(event) => {
+                const nextTransport = event.target.value;
+                setPriorities((current) => normalizePriorities(
+                  normalizePriorities(current, applicablePriorityKeys),
+                  getApplicablePriorityKeys(criterios, nextTransport)
+                ));
+                setTransport(nextTransport);
+              }}
             >
               <option value="">Elegí un transporte</option>
               {transportOptions.map((option) => (
@@ -663,10 +678,15 @@ export function BudgetPreferences() {
         </div>
         <PrioritySliders
           criterios={criterios}
-          values={priorities}
+          values={effectivePriorities}
           transport={transport}
           transportLabel={selectedTransportLabel}
-          onChange={(key, value) => setPriorities((current) => rebalancePriorities(current, key, value))}
+          onChange={(key, value) => setPriorities((current) => rebalancePriorities(
+            normalizePriorities(current, applicablePriorityKeys),
+            key,
+            value,
+            applicablePriorityKeys
+          ))}
         />
         <FieldError error={{ errors: fieldErrors }} field="prioridades" />
         <button
